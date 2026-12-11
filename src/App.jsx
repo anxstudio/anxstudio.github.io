@@ -10,7 +10,7 @@ import Manifesto from './components/Manifesto'
 import Marquee from './components/Marquee'
 import Research from './components/Research'
 import Method from './components/Method'
-import NowInLab from './components/NowInLab'
+import Work from './components/Work'
 import Team from './components/Team'
 import Contact from './components/Contact'
 import Footer from './components/Footer'
@@ -97,7 +97,7 @@ const App = () => {
         <Research />
         <Method />
         <Marquee rows={[TOOLKIT]} small label="Toolkit" />
-        <NowInLab />
+        <Work />
         <Team />
         <Contact />
       </main>

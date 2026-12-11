@@ -6,7 +6,7 @@ const LINKS = [
   ['lab', 'Lab'],
   ['research', 'Research'],
   ['method', 'Method'],
-  ['now', 'Now'],
+  ['work', 'Work'],
   ['team', 'Team'],
 ]
 

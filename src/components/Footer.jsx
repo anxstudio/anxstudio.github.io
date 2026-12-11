@@ -15,7 +15,7 @@ const Footer = () => (
           ['lab', 'Manifesto'],
           ['research', 'Research'],
           ['method', 'Method'],
-          ['now', 'Now'],
+          ['work', 'Work'],
           ['team', 'Team'],
         ].map(([id, l]) => (
           <button key={id} onClick={() => scrollToId(id)}>

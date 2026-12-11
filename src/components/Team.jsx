@@ -1,18 +1,21 @@
 import React, { useRef } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { Github, Globe2, Instagram, Linkedin } from 'lucide-react'
-import alex from '../assets/alex.png'
-import alice from '../assets/alice.png'
 import { RevealLines, SectionLabel } from './ui'
 import { EASE } from '../utils/motion'
 
 const TEAM = [
   {
-    name: 'Alice Cavasino',
+    first: 'Alice',
+    last: 'Cavasino',
     role: 'Cinema and Digital Media Engineer',
     claim: 'Creativity with digital approach',
-    details: ['Visual storytelling', 'VR & XR', 'Photography'],
-    img: alice,
+    background: [
+      'Research Fellow · Politecnico di Torino',
+      'MSc Cinema & Media Engineering · Politecnico di Torino',
+      'Immersive media · University of Plymouth',
+    ],
+    details: ['VR & XR', 'Direzione della fotografia', '3D & projection mapping'],
     links: {
       portfolio: 'https://alicecavasinoportfolio.wordpress.com/',
       instagram: 'https://instagram.com/alice_cavasino_',
@@ -20,11 +23,17 @@ const TEAM = [
     },
   },
   {
-    name: 'Alex Argese',
+    first: 'Alex',
+    last: 'Argese',
     role: 'Data Science & Cinema and Digital Media Engineer',
     claim: 'Digital approach with creativity',
-    details: ['Data storytelling', 'Immersive media', 'Creative coding'],
-    img: alex,
+    background: [
+      'Research Fellow, AI & Immersive Technologies · Politecnico di Torino',
+      'R&D Engineer · INRIA',
+      'MSc Data Science Engineering · EURECOM',
+      'MSc Cinema & Media Engineering · Politecnico di Torino',
+    ],
+    details: ['AI & data storytelling', 'Immersive media', 'Creative coding'],
     links: {
       portfolio: 'https://alexargese.github.io/',
       instagram: 'https://instagram.com/alex_argese',
@@ -44,40 +53,54 @@ const ICONS = {
 const Member = ({ m, index }) => {
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
-  const imgY = useTransform(scrollYProgress, [0, 1], ['-8%', '8%'])
-  const cardY = useTransform(scrollYProgress, [0, 1], [index ? 80 : 0, index ? -80 : 0])
+  const cardY = useTransform(scrollYProgress, [0, 1], [index ? 60 : 0, index ? -60 : 0])
 
   return (
-    <motion.article className="member" ref={ref} style={{ y: cardY }}>
-      <motion.div
-        className="member-photo"
-        initial={{ clipPath: 'inset(100% 0% 0% 0%)' }}
-        whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-        viewport={{ once: true, margin: '0px 0px -15% 0px' }}
-        transition={{ duration: 1.4, ease: EASE }}
-      >
-        <motion.img src={m.img} alt={m.name} style={{ y: imgY }} loading="lazy" />
-        <span className="member-index mono">0{index + 1}</span>
-      </motion.div>
-      <div className="member-info">
-        <h3 className="member-name">{m.name}</h3>
-        <p className="member-role">{m.role}</p>
-        <p className="member-claim mono">“{m.claim}”</p>
-        <ul className="member-tags">
-          {m.details.map((d) => (
-            <li key={d}>{d}</li>
-          ))}
-        </ul>
-        <div className="member-links">
-          {Object.entries(m.links).map(([k, href]) => {
-            const [Icon, label] = ICONS[k]
-            return (
-              <a key={k} href={href} target="_blank" rel="noreferrer" aria-label={`${m.name} — ${label}`} data-cursor={label}>
-                <Icon size={17} />
-              </a>
-            )
-          })}
-        </div>
+    <motion.article
+      className="member"
+      ref={ref}
+      style={{ y: cardY }}
+      initial={{ opacity: 0, clipPath: 'inset(0% 0% 100% 0% round 28px)' }}
+      whileInView={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 28px)' }}
+      viewport={{ once: true, margin: '0px 0px -12% 0px' }}
+      transition={{ duration: 1.3, ease: EASE, delay: index * 0.1 }}
+    >
+      <div className="member-top mono">
+        <span>0{index + 1}</span>
+        <span className="dim">Co-founder</span>
+      </div>
+      <h3 className="member-name">
+        <span>{m.first}</span>
+        <span className="t-outline">{m.last}</span>
+      </h3>
+      <p className="member-role">{m.role}</p>
+      <p className="member-claim mono">“{m.claim}”</p>
+      <ul className="member-bg">
+        {m.background.map((b) => (
+          <li key={b}>{b}</li>
+        ))}
+      </ul>
+      <ul className="member-tags">
+        {m.details.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      <div className="member-links">
+        {Object.entries(m.links).map(([k, href]) => {
+          const [Icon, label] = ICONS[k]
+          return (
+            <a
+              key={k}
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${m.first} ${m.last} — ${label}`}
+              data-cursor={label}
+            >
+              <Icon size={17} />
+            </a>
+          )
+        })}
       </div>
     </motion.article>
   )
@@ -99,7 +122,7 @@ const Team = () => (
       </p>
       <div className="team-grid">
         {TEAM.map((m, i) => (
-          <Member key={m.name} m={m} index={i} />
+          <Member key={m.last} m={m} index={i} />
         ))}
       </div>
     </div>
