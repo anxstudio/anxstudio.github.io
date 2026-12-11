@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'framer-motion'
 import { AIVisual, AnimationVisual, MultimediaVisual, RealtimeVisual, XRVisual } from './Visuals'
 
@@ -93,6 +93,114 @@ const Research = () => {
       window.removeEventListener('resize', measure)
     }
   }, [distMV])
+
+  // Touch screens: one vertical swipe = one card, centred.
+  useEffect(() => {
+    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return
+    const section = sectionRef.current
+    const track = trackRef.current
+
+    const bounds = () => {
+      const top = section.getBoundingClientRect().top + window.scrollY
+      return { top, end: top + section.offsetHeight - window.innerHeight }
+    }
+    // scroll positions where the intro, each card and the outro sit in place
+    const snaps = () => {
+      const { top, end } = bounds()
+      const d = Math.max(1, track.scrollWidth - window.innerWidth)
+      const pts = [top]
+      track.querySelectorAll('.r-card').forEach((c) => {
+        const p = (c.offsetLeft + c.offsetWidth / 2 - window.innerWidth / 2) / d
+        pts.push(top + Math.min(1, Math.max(0, p)) * (end - top))
+      })
+      pts.push(end)
+      return pts
+    }
+
+    let animating = false
+    let animTimer = 0
+    const go = (y) => {
+      animating = true
+      clearTimeout(animTimer)
+      animTimer = setTimeout(() => (animating = false), 950)
+      if (window.__lenis) window.__lenis.scrollTo(y, { duration: 0.85, force: true })
+      else window.scrollTo({ top: y, behavior: 'smooth' })
+    }
+
+    let touching = false
+    let capture = false
+    let startY = 0
+    let lastY = 0
+    let prevScroll = window.scrollY
+
+    const onStart = (e) => {
+      touching = true
+      lockY = null
+      startY = lastY = e.touches[0].clientY
+      const { top, end } = bounds()
+      const y = window.scrollY
+      capture = y >= top - 2 && y <= end + 2
+    }
+    const onMove = (e) => {
+      lastY = e.touches[0].clientY
+      if (capture && e.cancelable) e.preventDefault()
+    }
+    const onEnd = () => {
+      touching = false
+      if (!capture) return
+      capture = false
+      const dy = startY - lastY
+      if (Math.abs(dy) < 24) return
+      const pts = snaps()
+      const y = window.scrollY
+      let i = 0
+      pts.forEach((p, k) => {
+        if (Math.abs(p - y) < Math.abs(pts[i] - y)) i = k
+      })
+      const next = i + (dy > 0 ? 1 : -1)
+      const { top, end } = bounds()
+      if (next < 0) go(top - window.innerHeight * 0.75)
+      else if (next >= pts.length) go(end + window.innerHeight * 0.75)
+      else go(pts[next])
+    }
+    // momentum from outside stops at the section edge instead of flying through
+    let lockY = null
+    let lockUntil = 0
+    const onScroll = () => {
+      const y = window.scrollY
+      if (!touching && !animating && window.__lenis?.isScrolling !== 'smooth') {
+        const { top, end } = bounds()
+        const now = performance.now()
+        if (lockY !== null && now < lockUntil) {
+          // swallow the rest of the fling
+          if (Math.abs(y - lockY) > 1) window.scrollTo(0, lockY)
+        } else if (prevScroll < top && y > top) {
+          lockY = top
+          lockUntil = now + 600
+          window.scrollTo(0, top)
+        } else if (prevScroll > end && y < end) {
+          lockY = end
+          lockUntil = now + 600
+          window.scrollTo(0, end)
+        }
+      }
+      prevScroll = window.scrollY
+    }
+
+    window.addEventListener('touchstart', onStart, { passive: true })
+    window.addEventListener('touchmove', onMove, { passive: false })
+    window.addEventListener('touchend', onEnd)
+    window.addEventListener('touchcancel', onEnd)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      clearTimeout(animTimer)
+      window.removeEventListener('touchstart', onStart)
+      window.removeEventListener('touchmove', onMove)
+      window.removeEventListener('touchend', onEnd)
+      window.removeEventListener('touchcancel', onEnd)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
 
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] })
   const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.4 })
