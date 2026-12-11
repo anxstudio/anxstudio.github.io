@@ -40,16 +40,15 @@ const AREAS = [
   },
 ]
 
-const Card = ({ area, index, progress, total }) => {
+const CardContent = ({ area, index, total }) => {
   const { Visual } = area
-  // each card zooms gently as it passes the centre
-  const center = (index + 1) / (total + 1)
-  const scale = useTransform(progress, [center - 0.3, center, center + 0.3], [0.92, 1, 0.92])
   return (
-    <motion.article className="r-card" style={{ scale }}>
+    <>
       <div className="r-card-text">
         <div className="r-card-top mono">
-          <span>{String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
+          <span>
+            {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+          </span>
           <span className="dim">R&amp;D · {area.short}</span>
         </div>
         <div>
@@ -68,11 +67,45 @@ const Card = ({ area, index, progress, total }) => {
       <div className="r-card-visual">
         <Visual />
       </div>
+    </>
+  )
+}
+
+const PinnedCard = ({ area, index, progress, total }) => {
+  // each card zooms gently as it passes the centre
+  const center = (index + 1) / (total + 1)
+  const scale = useTransform(progress, [center - 0.3, center, center + 0.3], [0.92, 1, 0.92])
+  return (
+    <motion.article className="r-card" style={{ scale }}>
+      <CardContent area={area} index={index} total={total} />
     </motion.article>
   )
 }
 
-const Research = () => {
+const Intro = ({ hint }) => (
+  <>
+    <p className="section-label">
+      <span className="section-label-n">02</span>
+      <span className="section-label-line" />
+      <span>Research areas</span>
+    </p>
+    <h2 className="display">
+      Cinque
+      <br />
+      <span className="t-outline">territori</span>
+      <br />
+      di ricerca.
+    </h2>
+    <p className="research-intro-p">
+      Lavoriamo dove tecnologia e linguaggio visivo si incontrano. Ogni area è un cantiere
+      aperto: studiamo, prototipiamo, rompiamo e ricostruiamo.
+    </p>
+    {hint && <p className="mono dim research-hint">{hint}</p>}
+  </>
+)
+
+// Desktop: vertical scroll drives a pinned horizontal track.
+const ResearchPinned = () => {
   const sectionRef = useRef(null)
   const trackRef = useRef(null)
   const [dist, setDist] = useState(0)
@@ -94,129 +127,6 @@ const Research = () => {
     }
   }, [distMV])
 
-  // Touch screens: one vertical swipe = one card, centred.
-  useEffect(() => {
-    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return
-    const section = sectionRef.current
-    const track = trackRef.current
-
-    const bounds = () => {
-      const top = section.getBoundingClientRect().top + window.scrollY
-      return { top, end: top + section.offsetHeight - window.innerHeight }
-    }
-    // scroll positions where the intro, each card and the outro sit in place
-    const snaps = () => {
-      const { top, end } = bounds()
-      const d = Math.max(1, track.scrollWidth - window.innerWidth)
-      const pts = [top]
-      track.querySelectorAll('.r-card').forEach((c) => {
-        const p = (c.offsetLeft + c.offsetWidth / 2 - window.innerWidth / 2) / d
-        pts.push(top + Math.min(1, Math.max(0, p)) * (end - top))
-      })
-      pts.push(end)
-      return pts
-    }
-
-    // Own animation: Lenis stops its own scroll animations on touchend.
-    let animating = false
-    let raf = 0
-    const stop = () => {
-      cancelAnimationFrame(raf)
-      animating = false
-    }
-    const go = (y) => {
-      stop()
-      animating = true
-      const from = window.scrollY
-      const max = document.documentElement.scrollHeight - window.innerHeight
-      const to = Math.max(0, Math.min(max, y))
-      const t0 = performance.now()
-      const step = (now) => {
-        const k = Math.min(1, (now - t0) / 750)
-        const e = 1 - Math.pow(1 - k, 4)
-        window.scrollTo(0, from + (to - from) * e)
-        if (k < 1) raf = requestAnimationFrame(step)
-        else animating = false
-      }
-      raf = requestAnimationFrame(step)
-    }
-
-    let touching = false
-    let capture = false
-    let startY = 0
-    let lastY = 0
-    let prevScroll = window.scrollY
-
-    const onStart = (e) => {
-      stop()
-      touching = true
-      lockY = null
-      startY = lastY = e.touches[0].clientY
-      const { top, end } = bounds()
-      const y = window.scrollY
-      capture = y >= top - 2 && y <= end + 2
-    }
-    const onMove = (e) => {
-      lastY = e.touches[0].clientY
-      if (capture && e.cancelable) e.preventDefault()
-    }
-    const onEnd = () => {
-      touching = false
-      if (!capture) return
-      capture = false
-      const dy = startY - lastY
-      if (Math.abs(dy) < 24) return
-      const pts = snaps()
-      const y = window.scrollY
-      let i = 0
-      pts.forEach((p, k) => {
-        if (Math.abs(p - y) < Math.abs(pts[i] - y)) i = k
-      })
-      const next = i + (dy > 0 ? 1 : -1)
-      const { top, end } = bounds()
-      if (next < 0) go(top - window.innerHeight * 0.75)
-      else if (next >= pts.length) go(end + window.innerHeight * 0.75)
-      else go(pts[next])
-    }
-    // momentum from outside stops at the section edge instead of flying through
-    let lockY = null
-    let lockUntil = 0
-    const onScroll = () => {
-      const y = window.scrollY
-      if (!touching && !animating && window.__lenis?.isScrolling !== 'smooth') {
-        const { top, end } = bounds()
-        const now = performance.now()
-        if (lockY !== null && now < lockUntil) {
-          // swallow the rest of the fling
-          if (Math.abs(y - lockY) > 1) window.scrollTo(0, lockY)
-        } else if (prevScroll < top && y > top) {
-          lockY = top
-          lockUntil = now + 600
-          window.scrollTo(0, top)
-        } else if (prevScroll > end && y < end) {
-          lockY = end
-          lockUntil = now + 600
-          window.scrollTo(0, end)
-        }
-      }
-      prevScroll = window.scrollY
-    }
-
-    window.addEventListener('touchstart', onStart, { passive: true })
-    window.addEventListener('touchmove', onMove, { passive: false })
-    window.addEventListener('touchend', onEnd)
-    window.addEventListener('touchcancel', onEnd)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      stop()
-      window.removeEventListener('touchstart', onStart)
-      window.removeEventListener('touchmove', onMove)
-      window.removeEventListener('touchend', onEnd)
-      window.removeEventListener('touchcancel', onEnd)
-      window.removeEventListener('scroll', onScroll)
-    }
-  }, [])
-
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end end'] })
   const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.4 })
   const x = useTransform([smooth, distMV], ([p, d]) => -p * d)
@@ -232,27 +142,11 @@ const Research = () => {
       <div className="research-sticky">
         <motion.div className="research-track" ref={trackRef} style={{ x }}>
           <div className="research-intro">
-            <p className="section-label">
-              <span className="section-label-n">02</span>
-              <span className="section-label-line" />
-              <span>Research areas</span>
-            </p>
-            <h2 className="display">
-              Cinque
-              <br />
-              <span className="t-outline">territori</span>
-              <br />
-              di ricerca.
-            </h2>
-            <p className="research-intro-p">
-              Lavoriamo dove tecnologia e linguaggio visivo si incontrano. Ogni area è un
-              cantiere aperto: studiamo, prototipiamo, rompiamo e ricostruiamo.
-            </p>
-            <p className="mono dim research-hint">Continua a scorrere →</p>
+            <Intro hint="Continua a scorrere →" />
           </div>
 
           {AREAS.map((a, i) => (
-            <Card key={a.title} area={a} index={i} total={AREAS.length} progress={scrollYProgress} />
+            <PinnedCard key={a.title} area={a} index={i} total={AREAS.length} progress={scrollYProgress} />
           ))}
 
           <div className="research-outro">
@@ -271,5 +165,84 @@ const Research = () => {
     </section>
   )
 }
+
+// Touch screens: the page scrolls normally, the cards are a native swipe carousel.
+const ResearchCarousel = () => {
+  const railRef = useRef(null)
+  const [active, setActive] = useState(0)
+  const [swiped, setSwiped] = useState(false)
+
+  const onScroll = () => {
+    const rail = railRef.current
+    const cards = rail.querySelectorAll('.r-card')
+    const mid = rail.scrollLeft + rail.clientWidth / 2
+    let best = 0
+    cards.forEach((c, i) => {
+      const cm = c.offsetLeft + c.offsetWidth / 2
+      if (Math.abs(cm - mid) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - mid)) best = i
+    })
+    setActive(best)
+    if (rail.scrollLeft > 20) setSwiped(true)
+  }
+
+  const goTo = (i) => {
+    const rail = railRef.current
+    const c = rail.querySelectorAll('.r-card')[i]
+    if (!c) return
+    rail.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - rail.clientWidth / 2, behavior: 'smooth' })
+  }
+
+  return (
+    <section id="research" className="research research--carousel section">
+      <div className="container">
+        <Intro />
+      </div>
+
+      <div className="r-carousel-head container mono">
+        <span>
+          {String(active + 1).padStart(2, '0')} / {String(AREAS.length).padStart(2, '0')}
+        </span>
+        <span className={`r-swipe-hint ${swiped ? 'is-hidden' : ''}`}>
+          Scorri di lato <span aria-hidden="true">→</span>
+        </span>
+      </div>
+
+      <div className="r-carousel" ref={railRef} onScroll={onScroll}>
+        {AREAS.map((a, i) => (
+          <article className="r-card" key={a.title}>
+            <CardContent area={a} index={i} total={AREAS.length} />
+          </article>
+        ))}
+      </div>
+
+      <div className="r-dots container">
+        {AREAS.map((a, i) => (
+          <button
+            key={a.title}
+            className={i === active ? 'is-active' : ''}
+            onClick={() => goTo(i)}
+            aria-label={`Vai a ${a.title}`}
+          >
+            <span />
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const useTouchLayout = () => {
+  const query = '(hover: none) and (pointer: coarse)'
+  const [touch, setTouch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setTouch(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return touch
+}
+
+const Research = () => (useTouchLayout() ? <ResearchCarousel /> : <ResearchPinned />)
 
 export default Research

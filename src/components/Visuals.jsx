@@ -6,7 +6,9 @@ import React, { useEffect, useRef } from 'react'
 
 const MONO = '10px "JetBrains Mono", ui-monospace, monospace'
 
-const CanvasVisual = ({ sketch, tag, cursor }) => {
+const IS_TOUCH = typeof window !== 'undefined' && window.matchMedia('(hover: none) and (pointer: coarse)').matches
+
+const CanvasVisual = ({ sketch, tag, touchTag, cursor }) => {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
 
@@ -35,12 +37,18 @@ const CanvasVisual = ({ sketch, tag, cursor }) => {
       s.px = ((e.clientX - r.left) / r.width) * s.w
       s.py = ((e.clientY - r.top) / r.height) * s.h
     }
+    // On touch, a tap fires on release so swiping the carousel doesn't trigger it.
+    let tapStart = null
     const onDown = (e) => {
       local(e)
-      s.down = true
       s.touch = e.pointerType !== 'mouse'
       s.idle = 0
-      if (!s.touch) canvas.setPointerCapture?.(e.pointerId)
+      if (s.touch) {
+        tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }
+        return
+      }
+      s.down = true
+      canvas.setPointerCapture?.(e.pointerId)
       inst.down?.(e)
     }
     const onMove = (e) => {
@@ -51,6 +59,14 @@ const CanvasVisual = ({ sketch, tag, cursor }) => {
       inst.move?.(e)
     }
     const onUp = (e) => {
+      if (tapStart && e.type === 'pointerup') {
+        const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y)
+        if (moved < 10 && performance.now() - tapStart.t < 500) {
+          local(e)
+          inst.down?.(e)
+        }
+      }
+      tapStart = null
       if (!s.down) return
       local(e)
       s.down = false
@@ -106,7 +122,7 @@ const CanvasVisual = ({ sketch, tag, cursor }) => {
   return (
     <div className="v v-canvas" ref={wrapRef} data-cursor={cursor}>
       <canvas ref={canvasRef} />
-      {tag && <span className="v-tag mono">{tag}</span>}
+      {tag && <span className="v-tag mono">{IS_TOUCH && touchTag ? touchTag : tag}</span>}
     </div>
   )
 }
@@ -831,17 +847,17 @@ const aiSketch = (s) => {
 }
 
 export const XRVisual = () => (
-  <CanvasVisual sketch={xrSketch} cursor="Teleport" tag="guardati intorno · clicca per teletrasportarti" />
+  <CanvasVisual sketch={xrSketch} cursor="Teleport" tag="guardati intorno · clicca per teletrasportarti" touchTag="tocca il pavimento per teletrasportarti" />
 )
 export const AnimationVisual = () => (
-  <CanvasVisual sketch={animSketch} cursor="Lancia" tag="afferra e lancia · squash & stretch" />
+  <CanvasVisual sketch={animSketch} cursor="Lancia" tag="afferra e lancia · squash & stretch" touchTag="tocca per lanciare la palla" />
 )
 export const MultimediaVisual = () => (
-  <CanvasVisual sketch={waveSketch} cursor="Play" tag="suona col mouse · clicca per un impulso" />
+  <CanvasVisual sketch={waveSketch} cursor="Play" tag="suona col mouse · clicca per un impulso" touchTag="tocca per mandare un impulso" />
 )
 export const RealtimeVisual = () => (
-  <CanvasVisual sketch={rtSketch} cursor="Orbita" tag="trascina per orbitare · real-time" />
+  <CanvasVisual sketch={rtSketch} cursor="Orbita" tag="trascina per orbitare · real-time" touchTag="tocca per farla girare" />
 )
 export const AIVisual = () => (
-  <CanvasVisual sketch={aiSketch} cursor="Attiva" tag="passa sopra per attivare la rete" />
+  <CanvasVisual sketch={aiSketch} cursor="Attiva" tag="passa sopra per attivare la rete" touchTag="tocca per attivare la rete" />
 )
