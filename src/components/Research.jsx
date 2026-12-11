@@ -117,14 +117,28 @@ const Research = () => {
       return pts
     }
 
+    // Own animation: Lenis stops its own scroll animations on touchend.
     let animating = false
-    let animTimer = 0
+    let raf = 0
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      animating = false
+    }
     const go = (y) => {
+      stop()
       animating = true
-      clearTimeout(animTimer)
-      animTimer = setTimeout(() => (animating = false), 950)
-      if (window.__lenis) window.__lenis.scrollTo(y, { duration: 0.85, force: true })
-      else window.scrollTo({ top: y, behavior: 'smooth' })
+      const from = window.scrollY
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const to = Math.max(0, Math.min(max, y))
+      const t0 = performance.now()
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 750)
+        const e = 1 - Math.pow(1 - k, 4)
+        window.scrollTo(0, from + (to - from) * e)
+        if (k < 1) raf = requestAnimationFrame(step)
+        else animating = false
+      }
+      raf = requestAnimationFrame(step)
     }
 
     let touching = false
@@ -134,6 +148,7 @@ const Research = () => {
     let prevScroll = window.scrollY
 
     const onStart = (e) => {
+      stop()
       touching = true
       lockY = null
       startY = lastY = e.touches[0].clientY
@@ -193,7 +208,7 @@ const Research = () => {
     window.addEventListener('touchcancel', onEnd)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
-      clearTimeout(animTimer)
+      stop()
       window.removeEventListener('touchstart', onStart)
       window.removeEventListener('touchmove', onMove)
       window.removeEventListener('touchend', onEnd)
